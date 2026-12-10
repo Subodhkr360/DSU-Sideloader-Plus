@@ -3,7 +3,10 @@ package vegabobo.dsusideloader.ui.cards
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import vegabobo.dsusideloader.R
 import vegabobo.dsusideloader.ui.components.CardBox
 import vegabobo.dsusideloader.ui.components.FileSelectionBox
+import vegabobo.dsusideloader.ui.components.buttons.SecondaryButton
 import vegabobo.dsusideloader.ui.screen.home.UserDataCardState
 
 @Composable
@@ -50,6 +54,21 @@ fun UserdataCard(
                     textFieldTitle = stringResource(id = R.string.userdata_size_info),
                     onValueChange = onValueChange,
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(4, 8, 12, 16).forEach { gb ->
+                        SecondaryButton(
+                            modifier = Modifier.weight(1F),
+                            text = "${gb}GB",
+                            isEnabled = !isEnabled,
+                            onClick = { onValueChange("${gb}GB") },
+                        )
+                    }
+                }
                 AnimatedVisibility(visible = uiState.isError) {
                     Text(
                         modifier = Modifier.padding(start = 1.dp),

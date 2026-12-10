@@ -28,7 +28,7 @@ interface IPrivilegedService {
     boolean isInstalled() = 4004;
     boolean isEnabled() = 4005;
     boolean remove() = 4006;
-    boolean setEnable(boolean enable, boolean oneShot) = 4007;
+    boolean setEnable(boolean enable) = 4007;
     boolean finishInstallation() = 4008;
     boolean startInstallation(String dsuSlot) = 4009;
     int createPartition(@utf8InCpp String name, long size, boolean readOnly) = 4010;
@@ -36,4 +36,11 @@ interface IPrivilegedService {
     boolean setAshmem(in ParcelFileDescriptor fd, long size) = 4012;
     boolean submitFromAshmem(long bytes) = 4013;
     long suggestScratchSize() = 4014;
+
+    // Live DSU Partition Manager (IImageService / gsid)
+    List<String> getDsuPartitions(String slot) = 5001;
+    String replaceDsuPartition(String slot, String partName, in ParcelFileDescriptor fd, long rawSize, boolean isSparse) = 5002;
+    String rebuildDsuUserdata(String slot, long sizeBytes) = 5003;
+    String getPartitionOpStatus() = 5004;
+    String replaceDsuPartitionsBatch(String slot, in String[] partNames, in ParcelFileDescriptor[] fds, in long[] rawSizes, in boolean[] isSparses) = 5005;
 }

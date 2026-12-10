@@ -19,6 +19,7 @@ import kotlin.system.exitProcess
 import kotlinx.coroutines.flow.collectLatest
 import vegabobo.dsusideloader.R
 import vegabobo.dsusideloader.ui.cards.DsuInfoCard
+import vegabobo.dsusideloader.ui.cards.DsuTesterCard
 import vegabobo.dsusideloader.ui.cards.ImageSizeCard
 import vegabobo.dsusideloader.ui.cards.UserdataCard
 import vegabobo.dsusideloader.ui.cards.installation.InstallationCard
@@ -31,10 +32,14 @@ import vegabobo.dsusideloader.ui.cards.warnings.UnsupportedCard
 import vegabobo.dsusideloader.ui.components.ApplicationScreen
 import vegabobo.dsusideloader.ui.components.TopBar
 import vegabobo.dsusideloader.ui.screen.Destinations
+import vegabobo.dsusideloader.ui.sdialogs.BatchReplaceSheet
 import vegabobo.dsusideloader.ui.sdialogs.CancelSheet
 import vegabobo.dsusideloader.ui.sdialogs.ConfirmInstallationSheet
 import vegabobo.dsusideloader.ui.sdialogs.DiscardDSUSheet
 import vegabobo.dsusideloader.ui.sdialogs.ImageSizeWarningSheet
+import vegabobo.dsusideloader.ui.sdialogs.MultiInstallQueueSheet
+import vegabobo.dsusideloader.ui.sdialogs.RebuildUserdataSheet
+import vegabobo.dsusideloader.ui.sdialogs.ReplacePartitionSheet
 import vegabobo.dsusideloader.ui.sdialogs.ViewLogsBottomSheet
 import vegabobo.dsusideloader.ui.util.KeepScreenOn
 import vegabobo.dsusideloader.util.collectAsStateWithLifecycle
@@ -61,6 +66,7 @@ fun Home(
         homeViewModel.setupUserPreferences()
         homeViewModel.session.operationMode.collectLatest {
             homeViewModel.initialChecks()
+            homeViewModel.refreshDsuStatus()
         }
     }
 
@@ -111,20 +117,41 @@ fun Home(
             if (uiState.passedInitialChecks && uiState.additionalCard == AdditionalCardState.NONE) {
                 InstallationCard(
                     uiState = uiState.installationCard,
+                    showFolderOption = homeViewModel.session.isRoot(),
                     onClickInstall = { homeViewModel.onClickInstall() },
                     onClickUnmountSdCardAndRetry = { homeViewModel.onClickUnmountSdCardAndRetry() },
                     onClickSetSeLinuxPermissive = { homeViewModel.onClickSetSeLinuxPermissive() },
                     onClickRetryInstallation = { homeViewModel.onClickRetryInstallation() },
                     onClickClear = { homeViewModel.resetInstallationCard() },
-                    onSelectFileSuccess = { homeViewModel.onFileSelectionResult(it) },
+                    onSelectFilesSuccess = { homeViewModel.onFilesSelectionResult(it) },
+                    onSelectFolderSuccess = { homeViewModel.onFolderSelectionResult(it) },
                     onClickCancelInstallation = { homeViewModel.onClickCancel() },
                     onClickDiscardInstalledGsiAndInstall = { homeViewModel.onClickDiscardGsiAndStartInstallation() },
                     onClickDiscardDsu = { homeViewModel.showDiscardSheet() },
                     onClickRebootToDynOS = { homeViewModel.onClickRebootToDynOS() },
+                    onClickRebootToMainOS = { homeViewModel.onClickRebootToMainOS() },
                     onClickViewLogs = { homeViewModel.showLogsWarning() },
                     onClickViewCommands = { navigate(Destinations.ADBInstallation) },
                     minPercentageOfFreeStorage = homeViewModel.allocPercentageInt.toString(),
                 )
+                if (homeViewModel.session.isRoot()) {
+                    DsuTesterCard(
+                        inspection = uiState.dsuInspection,
+                        partitionOp = uiState.partitionOp,
+                        onClickRefresh = { homeViewModel.refreshDsuStatus() },
+                        onClickViewLogs = { homeViewModel.onClickViewLiveDsuLogs() },
+                        onClickForceWipe = { homeViewModel.showDiscardSheet() },
+                        onClickRebootToMainOS = { homeViewModel.onClickRebootToMainOS() },
+                        onClickWipeAndRebootMain = { homeViewModel.onClickWipeDsuAndRebootToMainOS() },
+                        onPickImageForPartition = { target, uri ->
+                            homeViewModel.onPickReplacementImage(target, uri)
+                        },
+                        onPickBatchImages = { uris ->
+                            homeViewModel.onPickBatchReplacementImages(uris)
+                        },
+                        onClickRebuildUserdata = { homeViewModel.onClickOpenRebuildUserdata() },
+                    )
+                }
                 UserdataCard(
                     isEnabled = uiState.isInstalling(),
                     uiState = uiState.userDataCard,
@@ -179,6 +206,54 @@ fun Home(
                 onClickSaveLogs = { homeViewModel.saveLogs(it) },
                 onDismiss = { homeViewModel.dismissSheet() },
             )
+
+        SheetDisplayState.REPLACE_PARTITION ->
+            uiState.pendingReplace?.let { pending ->
+                ReplacePartitionSheet(
+                    pending = pending,
+                    onClickConfirm = { partName ->
+                        homeViewModel.onConfirmReplacePartition(partName)
+                    },
+                    onClickCancel = { homeViewModel.dismissSheet() },
+                )
+            }
+
+        SheetDisplayState.REBUILD_USERDATA ->
+            uiState.pendingRebuild?.let { pending ->
+                RebuildUserdataSheet(
+                    pending = pending,
+                    onClickConfirm = { sizeBytes ->
+                        homeViewModel.onConfirmRebuildUserdata(sizeBytes)
+                    },
+                    onClickCancel = { homeViewModel.dismissSheet() },
+                )
+            }
+
+        SheetDisplayState.MULTI_INSTALL_QUEUE ->
+            uiState.pendingMultiInstall?.let { pending ->
+                MultiInstallQueueSheet(
+                    pending = pending,
+                    userdataBytes = homeViewModel.getConfiguredUserdataBytes(),
+                    onClickConfirm = { items ->
+                        homeViewModel.onConfirmMultiInstallQueue(items)
+                    },
+                    onClickCancel = { homeViewModel.dismissSheet() },
+                )
+            }
+
+        SheetDisplayState.BATCH_REPLACE ->
+            uiState.pendingBatchReplace?.let { pending ->
+                val existingSizes = uiState.dsuInspection.managedPartitions
+                    .associate { it.name to it.sizeBytes }
+                BatchReplaceSheet(
+                    pending = pending,
+                    existingSizes = existingSizes,
+                    onClickConfirm = { items ->
+                        homeViewModel.onConfirmBatchReplace(items)
+                    },
+                    onClickCancel = { homeViewModel.dismissSheet() },
+                )
+            }
 
         SheetDisplayState.NONE -> {}
     }

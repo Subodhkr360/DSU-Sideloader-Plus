@@ -37,7 +37,7 @@ open class DynamicSystemImpl : IDynamicSystemService {
     }
 
     override fun setEnable(enable: Boolean, oneShot: Boolean): Boolean {
-        return PrivilegedProvider.getService().setEnable(enable, oneShot)
+        return PrivilegedProvider.getService().setEnable(enable)
     }
 
     override fun finishInstallation(): Boolean {

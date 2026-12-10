@@ -15,6 +15,7 @@ class UserSelection(
     var userSelectedImageSize: Long = DSUConstants.DEFAULT_IMAGE_SIZE,
     var selectedFileUri: Uri = Uri.EMPTY,
     var selectedFileName: String = "",
+    var selectedFolderImages: List<ImagePartition> = emptyList(),
 ) {
 
     fun getUserDataSizeAsGB(): String = "${(this.userSelectedUserdata / 1024L / 1024L / 1024L)}"
@@ -45,7 +46,8 @@ class UserSelection(
         return "UserSelection(userSelectedUserdata=$userSelectedUserdata, " +
             "userSelectedImageSize=$userSelectedImageSize, " +
             "selectedFileUri=$selectedFileUri, " +
-            "selectedFileName=$selectedFileName)"
+            "selectedFileName=$selectedFileName, " +
+            "selectedFolderImages=${selectedFolderImages.map { it.partitionName }})"
     }
 }
 

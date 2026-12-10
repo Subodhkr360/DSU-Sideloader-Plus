@@ -12,12 +12,14 @@ import vegabobo.dsusideloader.R
 import vegabobo.dsusideloader.ui.components.CardBox
 import vegabobo.dsusideloader.ui.screen.home.InstallationCardState
 import vegabobo.dsusideloader.ui.util.launcherAcResult
+import vegabobo.dsusideloader.ui.util.launcherMultipleAcResult
 
 @Composable
 fun InstallationCard(
     uiState: InstallationCardState,
     modifier: Modifier = Modifier,
     minPercentageOfFreeStorage: String,
+    showFolderOption: Boolean = false,
     onClickClear: () -> Unit,
     onClickInstall: () -> Unit,
     onClickRetryInstallation: () -> Unit,
@@ -27,7 +29,9 @@ fun InstallationCard(
     onClickDiscardInstalledGsiAndInstall: () -> Unit,
     onClickDiscardDsu: () -> Unit,
     onClickRebootToDynOS: () -> Unit,
-    onSelectFileSuccess: (Uri) -> Unit,
+    onClickRebootToMainOS: () -> Unit = {},
+    onSelectFilesSuccess: (List<Uri>) -> Unit,
+    onSelectFolderSuccess: (Uri) -> Unit = {},
     onClickViewLogs: () -> Unit,
     onClickViewCommands: () -> Unit,
 ) {
@@ -41,10 +45,14 @@ fun InstallationCard(
         "application/octet-stream",
     )
     chooseFile.putExtra(Intent.EXTRA_MIME_TYPES, mimetypes)
+    chooseFile.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
     chooseFile = Intent.createChooser(chooseFile, "")
 
-    val launcherSelectFile = launcherAcResult {
-        onSelectFileSuccess(it)
+    val launcherSelectFile = launcherMultipleAcResult {
+        onSelectFilesSuccess(it)
+    }
+    val launcherSelectFolder = launcherAcResult {
+        onSelectFolderSuccess(it)
     }
 
     val textFieldInteraction = remember { MutableInteractionSource() }
@@ -61,6 +69,10 @@ fun InstallationCard(
         InstallationCardStep(
             uiState = uiState,
             textFieldInteraction = textFieldInteraction,
+            showFolderOption = showFolderOption,
+            onClickSelectFolder = {
+                launcherSelectFolder.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+            },
             onClickClear = onClickClear,
             onClickInstall = onClickInstall,
             onClickRetryInstallation = onClickRetryInstallation,
@@ -70,6 +82,7 @@ fun InstallationCard(
             onClickDiscardInstalledGsiAndInstall = onClickDiscardInstalledGsiAndInstall,
             onClickDiscardDsu = onClickDiscardDsu,
             onClickRebootToDynOS = onClickRebootToDynOS,
+            onClickRebootToMainOS = onClickRebootToMainOS,
             onClickViewLogs = onClickViewLogs,
             onClickViewCommands = onClickViewCommands,
             minPercentageOfFreeStorage = minPercentageOfFreeStorage,

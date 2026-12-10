@@ -43,10 +43,12 @@ public class SparseInputStream extends InputStream {
         static final short RAW = (short) 0xCAC1;
         static final short FILL = (short) 0xCAC2;
         static final short DONTCARE = (short) 0xCAC3;
+        static final short CRC32 = (short) 0xCAC4;
         public short mChunkType;
         public int mChunkSize;
         public int mTotalSize;
         public byte[] fill;
+        public byte[] fillBlock;
         public String toString() {
             return String.format(Locale.getDefault(),
                     "type: %x, chunk_size: %d, total_size: %d", mChunkType, mChunkSize, mTotalSize);
@@ -123,15 +125,27 @@ public class SparseInputStream extends InputStream {
      * @return true if it's EOF
      */
     private boolean prepareChunk() throws IOException {
-        if (mCur == null || mLeft <= 0) {
+        while (mCur == null || mLeft <= 0) {
             if (++mCurChunks > mTotalChunks) return true;
             mCur = readChunk(mIn);
+            if (mCur.mChunkType == SparseChunk.CRC32) {
+                int payload = Math.max(0, mCur.mTotalSize - CHUNK_HDR_SIZE);
+                if (payload > 0) {
+                    readFull(mIn, payload);
+                }
+                mLeft = 0;
+                continue;
+            }
             if (mCur.mChunkType == SparseChunk.FILL) {
                 mCur.fill = readFull(mIn, 4);
+                mCur.fillBlock = new byte[4096];
+                for (int i = 0; i < 4096; i += 4) {
+                    System.arraycopy(mCur.fill, 0, mCur.fillBlock, i, 4);
+                }
             }
             mLeft = mCur.mChunkSize * mBlockSize;
         }
-        return mLeft == 0;
+        return false;
     }
 
     @Override
@@ -144,7 +158,7 @@ public class SparseInputStream extends InputStream {
         switch (mCur.mChunkType) {
             case SparseChunk.RAW:
                 n = mIn.read(buf, off, (int) min(mLeft, len));
-                mLeft -= n;
+                if (n > 0) mLeft -= n;
                 return n;
             case SparseChunk.DONTCARE:
                 n = (int) min(mLeft, len);
@@ -152,8 +166,22 @@ public class SparseInputStream extends InputStream {
                 mLeft -= n;
                 return n;
             case SparseChunk.FILL:
-                // The FILL type is rarely used, so use a simple implmentation.
-                return super.read(buf, off, len);
+                n = (int) min(mLeft, len);
+                int align = (4 - ((int) mLeft & 0x3)) & 0x3;
+                int done = 0;
+                while (done < n && align != 0) {
+                    buf[off + done] = mCur.fill[align];
+                    done++;
+                    mLeft--;
+                    align = (4 - ((int) mLeft & 0x3)) & 0x3;
+                }
+                while (done < n) {
+                    int step = min(n - done, mCur.fillBlock.length);
+                    System.arraycopy(mCur.fillBlock, 0, buf, off + done, step);
+                    done += step;
+                    mLeft -= step;
+                }
+                return n;
             default:
                 throw new IOException("Unsupported Chunk:" + mCur.toString());
         }

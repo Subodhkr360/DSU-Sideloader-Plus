@@ -14,6 +14,8 @@ fun InstallationCardStep(
     uiState: InstallationCardState,
     textFieldInteraction: MutableInteractionSource,
     minPercentageOfFreeStorage: String = "40",
+    showFolderOption: Boolean = false,
+    onClickSelectFolder: () -> Unit = {},
     onClickClear: () -> Unit,
     onClickInstall: () -> Unit,
     onClickRetryInstallation: () -> Unit,
@@ -23,6 +25,7 @@ fun InstallationCardStep(
     onClickDiscardInstalledGsiAndInstall: () -> Unit,
     onClickDiscardDsu: () -> Unit,
     onClickRebootToDynOS: () -> Unit,
+    onClickRebootToMainOS: () -> Unit = {},
     onClickViewLogs: () -> Unit,
     onClickViewCommands: () -> Unit,
 ) {
@@ -31,6 +34,8 @@ fun InstallationCardStep(
             NotInstallingCardContent(
                 textFieldInteraction = textFieldInteraction,
                 uiState = uiState,
+                showFolderOption = showFolderOption,
+                onClickSelectFolder = onClickSelectFolder,
                 onClickClear = onClickClear,
                 onClickInstall = onClickInstall,
             )
@@ -45,6 +50,8 @@ fun InstallationCardStep(
         InstallationStep.DSU_ALREADY_RUNNING_DYN_OS ->
             ProgressableCardContent(
                 text = stringResource(R.string.already_running_dsu),
+                textFirstButton = stringResource(id = R.string.reboot_main_os),
+                onClickFirstButton = onClickRebootToMainOS,
             )
         InstallationStep.PROCESSING ->
             ProgressableCardContent(
@@ -183,7 +190,15 @@ fun InstallationCardStep(
             )
         InstallationStep.ERROR_CREATE_PARTITION ->
             ProgressableCardContent(
-                text = stringResource(R.string.failed_create_partition),
+                text = stringResource(R.string.failed_create_partition, uiState.errorText.ifEmpty { "DSU" }),
+                textSecondButton = stringResource(id = R.string.mreturn),
+                onClickSecondButton = onClickClear,
+            )
+        InstallationStep.ERROR_UNSAFE_USERDATA ->
+            ProgressableCardContent(
+                text = stringResource(R.string.unsafe_userdata_error, uiState.errorText),
+                textFirstButton = stringResource(id = R.string.discard_unsafe_dsu),
+                onClickFirstButton = onClickDiscardDsu,
                 textSecondButton = stringResource(id = R.string.mreturn),
                 onClickSecondButton = onClickClear,
             )

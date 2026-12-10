@@ -22,6 +22,17 @@ class Preparation(
     private val userSelectedFileUri = session.userSelection.selectedFileUri
 
     override fun invoke() {
+        if (session.userSelection.selectedFolderImages.isNotEmpty() && session.isRoot()) {
+            val source = DSUInstallationSource.MultipleImages(
+                images = session.userSelection.selectedFolderImages,
+            )
+            if (!job.isCancelled) {
+                onPreparationFinished(source)
+            } else {
+                onCanceled()
+            }
+            return
+        }
         if (session.preferences.useBuiltinInstaller && session.isRoot()) {
             prepareRooted()
             return

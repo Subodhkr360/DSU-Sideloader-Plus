@@ -5,6 +5,7 @@ import android.gsi.IGsiService
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SharedMemory
+import android.os.StatFs
 import android.util.Log
 import java.io.BufferedInputStream
 import java.io.InputStream
@@ -24,6 +25,7 @@ import vegabobo.dsusideloader.model.ImagePartition
 import vegabobo.dsusideloader.model.Type
 import vegabobo.dsusideloader.preparation.InstallationStep
 import vegabobo.dsusideloader.service.PrivilegedProvider
+import vegabobo.dsusideloader.util.DsuSafetyHelper
 
 /**
  * DSU Installer implementation using Android APIs
@@ -91,19 +93,22 @@ class DSUInstaller(
     }
 
     private fun shouldInstallEntry(name: String): Boolean {
-        if (!name.endsWith(".img")) {
+        val fileName = name.substringAfterLast("/")
+        if (!fileName.endsWith(".img")) {
             return false
         }
-        val partitionName = name.substringAfterLast(".")
+        val partitionName = fileName.substringBeforeLast(".")
         return isPartitionSupported(partitionName)
     }
 
     private fun publishProgress(bytesRead: Long, totalBytes: Long, partition: String) {
         var progress = 0F
-        if (totalBytes != 0L && bytesRead != 0L) {
-            progress = (bytesRead.toFloat() / totalBytes.toFloat())
+        if (totalBytes > 0L && bytesRead > 0L) {
+            progress = (bytesRead.toFloat() / totalBytes.toFloat()).coerceIn(0F, 1F)
         }
-        onInstallationProgressUpdate(progress, partition)
+        val pct = (progress * 100).toInt()
+        val label = if (partition.contains("/")) "$partition ($pct%)" else partition
+        onInstallationProgressUpdate(progress, label)
     }
 
     private fun installWritablePartition(
@@ -126,8 +131,16 @@ class DSUInstaller(
             }
             runBlocking { delay(100) }
         }
+        if (installationJob.isCancelled) {
+            abort()
+            remove()
+            return
+        }
         if (!closePartition()) {
             Log.e(tag, "Failed to install $partition partition")
+            installationJob.cancel()
+            abort()
+            remove()
             onInstallationError(InstallationStep.ERROR_CREATE_PARTITION, partition)
             return
         }
@@ -147,12 +160,13 @@ class DSUInstaller(
         uncompressedSize: Long,
         inputStream: InputStream,
         readOnly: Boolean = true,
+        displayLabel: String = partition,
     ) {
         val sis = SparseInputStream(
             BufferedInputStream(inputStream),
         )
         val partitionSize = if (sis.unsparseSize != -1L) sis.unsparseSize else uncompressedSize
-        onCreatePartition(partition)
+        onCreatePartition(displayLabel)
         createNewPartition(partition, partitionSize, readOnly)
         onInstallationStepUpdate(InstallationStep.INSTALLING_ROOTED)
         SharedMemory.create("dsu_buffer_$partition", Constants.SHARED_MEM_SIZE)
@@ -160,7 +174,7 @@ class DSUInstaller(
                 MappedMemoryBuffer(sharedMemory.mapReadWrite()).use { mappedBuffer ->
                     val fdDup = getFdDup(sharedMemory)
                     setAshmem(fdDup, sharedMemory.size.toLong())
-                    publishProgress(0L, partitionSize, partition)
+                    publishProgress(0L, partitionSize, displayLabel)
                     var installedSize: Long = 0
                     val readBuffer = ByteArray(sharedMemory.size)
                     val buffer = mappedBuffer.mBuffer
@@ -175,14 +189,22 @@ class DSUInstaller(
                         buffer.put(readBuffer, 0, numBytesRead)
                         submitFromAshmem(numBytesRead.toLong())
                         installedSize += numBytesRead.toLong()
-                        publishProgress(installedSize, partitionSize, partition)
+                        publishProgress(installedSize, partitionSize, displayLabel)
                     }
-                    publishProgress(partitionSize, partitionSize, partition)
+                    publishProgress(partitionSize, partitionSize, displayLabel)
                 }
             }
 
+        if (installationJob.isCancelled) {
+            abort()
+            remove()
+            return
+        }
         if (!closePartition()) {
-            Log.d(tag, "Failed to install $partition partition")
+            Log.e(tag, "Failed to install $partition partition")
+            installationJob.cancel()
+            abort()
+            remove()
             onInstallationError(InstallationStep.ERROR_CREATE_PARTITION, partition)
             return
         }
@@ -210,7 +232,7 @@ class DSUInstaller(
     }
 
     private fun installImageFromAnEntry(entry: ZipEntry, inputStream: InputStream) {
-        val fileName = entry.name
+        val fileName = entry.name.substringAfterLast("/")
         Log.d(tag, "Installing: $fileName")
         val partitionName = fileName.substring(0, fileName.length - 4)
         val uncompressedSize = entry.size
@@ -227,9 +249,40 @@ class DSUInstaller(
             onInstallationError(InstallationStep.ERROR_REQUIRES_DISCARD_DSU, "")
             return
         }
+        if (userdataSize <= 0L) {
+            Log.e(tag, "Refusing DSU install with non-positive userdataSize=$userdataSize")
+            installationJob.cancel()
+            onInstallationError(InstallationStep.ERROR_CREATE_PARTITION, "userdata")
+            return
+        }
+        val extraKnownSize = when (dsuInstallation.type) {
+            Type.MULTIPLE_IMAGES -> dsuInstallation.images.sumOf { maxOf(0L, it.fileSize) }
+            Type.SINGLE_SYSTEM_IMAGE -> maxOf(0L, dsuInstallation.fileSize)
+            else -> 0L
+        }
+        val availData = StatFs("/data").availableBytes
+        val safetyRequired = userdataSize + extraKnownSize + 1024L * 1024L * 1024L
+        if (availData < safetyRequired) {
+            Log.e(tag, "Insufficient /data free space: avail=$availData need=$safetyRequired")
+            installationJob.cancel()
+            onInstallationError(InstallationStep.ERROR_NO_AVAIL_STORAGE, "")
+            return
+        }
         forceStopDSU()
-        startInstallation(Constants.DEFAULT_SLOT)
+        if (!startInstallation(Constants.DEFAULT_SLOT)) {
+            Log.e(tag, "startInstallation(${Constants.DEFAULT_SLOT}) returned false")
+            installationJob.cancel()
+            abort()
+            onInstallationError(InstallationStep.ERROR_CREATE_PARTITION, Constants.DEFAULT_SLOT)
+            return
+        }
         installWritablePartition("userdata", userdataSize)
+        if (installationJob.isCancelled) {
+            Log.e(tag, "Aborting DSU installation because userdata partition failed")
+            abort()
+            remove()
+            return
+        }
         when (dsuInstallation.type) {
             Type.SINGLE_SYSTEM_IMAGE -> {
                 installImage(
@@ -255,28 +308,60 @@ class DSUInstaller(
             else -> {}
         }
         if (!installationJob.isCancelled) {
-            finishInstallation()
-            Log.d(tag, "Installation finished successfully.")
+            if (!finishInstallation()) {
+                Log.e(tag, "finishInstallation() returned false")
+                installationJob.cancel()
+                remove()
+                onInstallationError(InstallationStep.ERROR, "finishInstallation() failed")
+                return
+            }
+            val backing = runCatching {
+                PrivilegedProvider.getService().getDsuPartitions("")
+            }.getOrDefault(emptyList())
+            val inspection = DsuSafetyHelper.inspect(
+                isInstalled = isInstalled,
+                isInUse = isInUse,
+                isEnabled = isEnabled,
+                rawBackingPartitions = backing,
+            )
+            if (!inspection.isSafeToBoot) {
+                val reason = inspection.safetyFailureReason()
+                Log.e(tag, "DSU userdata safety verification failed: $reason")
+                remove()
+                DsuSafetyHelper.forceCleanupResidualDsu()
+                installationJob.cancel()
+                onInstallationError(InstallationStep.ERROR_UNSAFE_USERDATA, reason)
+                return
+            }
+            Log.d(tag, "Installation finished successfully with verified userdata_gsi.")
             onInstallationSuccess()
         }
     }
 
     private fun installImages(images: List<ImagePartition>) {
-        for (image in images) {
-            if (isPartitionSupported(image.partitionName)) {
-                installImage(image.partitionName, image.fileSize, image.uri)
-            }
+        val supported = images.filter { isPartitionSupported(it.partitionName) }
+        val total = supported.size
+        for ((index, image) in supported.withIndex()) {
+            val label = if (total > 1) "${index + 1}/$total ${image.partitionName}" else image.partitionName
+            installImage(image.partitionName, image.fileSize, image.uri, label)
             if (installationJob.isCancelled) {
                 remove()
+                break
             }
         }
     }
 
-    private fun installImage(partitionName: String, uncompressedSize: Long, uri: Uri) {
+    private fun installImage(
+        partitionName: String,
+        uncompressedSize: Long,
+        uri: Uri,
+        displayLabel: String = partitionName,
+    ) {
         installImage(
-            partitionName,
-            uncompressedSize,
-            openInputStream(uri),
+            partition = partitionName,
+            uncompressedSize = uncompressedSize,
+            inputStream = openInputStream(uri),
+            displayLabel = displayLabel,
         )
         if (installationJob.isCancelled) {
             remove()

@@ -1,6 +1,8 @@
 package vegabobo.dsusideloader.ui.screen.home
 
+import android.net.Uri
 import vegabobo.dsusideloader.preparation.InstallationStep
+import vegabobo.dsusideloader.util.DsuInspectionResult
 
 data class InstallationCardState(
     val installationStep: InstallationStep = InstallationStep.NOT_INSTALLING,
@@ -43,7 +45,61 @@ enum class SheetDisplayState {
     CANCEL_INSTALLATION,
     DISCARD_DSU,
     VIEW_LOGS,
+    REPLACE_PARTITION,
+    REBUILD_USERDATA,
+    MULTI_INSTALL_QUEUE,
+    BATCH_REPLACE,
 }
+
+data class PartitionOpState(
+    val isRunning: Boolean = false,
+    val progress: Float = 0F,
+    val statusText: String = "",
+    val lastMessage: String = "",
+    val isError: Boolean = false,
+)
+
+data class PendingReplacePartition(
+    val slot: String = "dsu",
+    val partName: String = "",
+    val canEditPartName: Boolean = false,
+    val currentSizeBytes: Long = 0L,
+    val newRawSizeBytes: Long = 0L,
+    val isSparse: Boolean = false,
+    val imageType: String = "",
+    val fileName: String = "",
+    val uri: Uri = Uri.EMPTY,
+    val availDataBytes: Long = 0L,
+)
+
+data class PendingRebuildUserdata(
+    val slot: String = "dsu",
+    val currentSizeBytes: Long = 0L,
+    val availDataBytes: Long = 0L,
+    val otherPartitionsText: String = "",
+)
+
+data class PendingMultiImageItem(
+    val uri: Uri = Uri.EMPTY,
+    val fileName: String = "",
+    val partName: String = "",
+    val rawSizeBytes: Long = 0L,
+    val isSparse: Boolean = false,
+    val imageType: String = "",
+    val currentSizeBytes: Long = 0L,
+    val isNewPartition: Boolean = false,
+)
+
+data class PendingMultiInstall(
+    val items: List<PendingMultiImageItem> = emptyList(),
+    val availDataBytes: Long = 0L,
+)
+
+data class PendingBatchReplace(
+    val slot: String = "dsu",
+    val items: List<PendingMultiImageItem> = emptyList(),
+    val availDataBytes: Long = 0L,
+)
 
 data class HomeUiState(
     val installationCard: InstallationCardState = InstallationCardState(),
@@ -54,6 +110,12 @@ data class HomeUiState(
     val installationLogs: String = "",
     val passedInitialChecks: Boolean = false,
     val shouldKeepScreenOn: Boolean = false,
+    val dsuInspection: DsuInspectionResult = DsuInspectionResult(),
+    val partitionOp: PartitionOpState = PartitionOpState(),
+    val pendingReplace: PendingReplacePartition? = null,
+    val pendingRebuild: PendingRebuildUserdata? = null,
+    val pendingMultiInstall: PendingMultiInstall? = null,
+    val pendingBatchReplace: PendingBatchReplace? = null,
 ) {
     fun isInstalling(): Boolean {
         return installationCard.installationStep != InstallationStep.NOT_INSTALLING

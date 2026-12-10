@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">DSU Sideloader</string>
+    <string name="app_name" translatable="false">DSU Sideloader Plus</string>
 
     <!--
         Home screen
@@ -95,6 +95,34 @@
 
     <!-- Other errors card -->
     <string name="failed_create_partition">Failed to create %1$s partition.</string>
+    <string name="unsafe_userdata_error">DSU SAFETY BLOCK: userdata_gsi is missing or unverified (%1$s).\n\nRebooting now would boot DSU against your main OS /data and risk corrupting your primary ROM data. Discard this DSU and reinstall.</string>
+    <string name="discard_unsafe_dsu">Discard unsafe DSU</string>
+    <string name="select_folder">Folder</string>
+    <string name="no_valid_images_in_folder">No supported .img files found in folder</string>
+    <string name="dsu_tester_title">DSU Safety &amp; Test Tools</string>
+    <string name="dsu_status_safe">SAFE: userdata_gsi isolated</string>
+    <string name="dsu_status_danger">DANGER: userdata_gsi MISSING — reboot blocked</string>
+    <string name="dsu_status_running_safe">RUNNING DSU (userdata_gsi isolated)</string>
+    <string name="dsu_status_running_danger">WARNING: Running DSU with host /data exposed!</string>
+    <string name="dsu_status_none">Clean: No DSU installed</string>
+    <string name="one_shot_boot_title">One-Shot Boot Enforced</string>
+    <string name="one_shot_boot_desc">Always returns to Main OS on next reboot</string>
+    <string name="refresh">Refresh</string>
+    <string name="force_wipe_dsu">Force wipe</string>
+    <string name="reboot_main_os">Reboot Main OS</string>
+    <string name="wipe_and_reboot_main">Wipe &amp; Main OS</string>
+    <string name="dsu_logs">DSU Logs</string>
+    <string name="partition_manager_title">Live DSU Partition Manager</string>
+    <string name="replace_part">Replace</string>
+    <string name="add_partition">Add OS Partition</string>
+    <string name="batch_replace_add">Batch Replace / Add (.img)</string>
+    <string name="rebuild_userdata">Rebuild / Resize</string>
+    <string name="replace_partition_question">Replace %1$s?</string>
+    <string name="batch_replace_question">Batch Replace / Add (%1$d)?</string>
+    <string name="multi_install_question">Install %1$d Partition Images?</string>
+    <string name="rebuild_userdata_question">Rebuild DSU userdata?</string>
+    <string name="rebuild_userdata_warning">Only DSU userdata_gsi and its DSU encryption key will be reset/resized.\n\nMain OS /data and all DSU OS partitions (%1$s) remain untouched.</string>
+    <string name="userdata_keep_size">Keep current</string>
     <string name="unknown_error">Unknown error.</string>
     <string name="error">Error</string>
     <string name="try_again">Try again</string>

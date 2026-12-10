@@ -114,22 +114,11 @@ Once installation finishes, Android creates a persistent notification allowing y
 
 After booting Dynamic System, you can try and test whatever you want, when you need to switch back to device's original system image, everything you need to do, is just, a simple reboot!
 
-When doing a long test, that may requires lots of reboots, this can be a pain, however, is possible to enable "sticky mode", that enforces dynamic system, instead of device's original system image, once tests are done, you can disable sticky mode and return to original system image.
+**DSU Sideloader Plus** strictly enforces One-Shot Boot at both the UI and privileged service layers so sticky mode cannot be accidentally enabled: every next reboot automatically returns to the Main OS.
 
 That is basically a quickly explanation about DSU, a amazing feature, like a "dual-boot" solution, limited, however, very safe (since no read-only partition will be modified, and if GSI does not boot, just a simple reboot will return you to the original device's system image).
 
 You can read more about DSU here: https://source.android.com/devices/tech/ota/dynamic-system-updates
-
-## How to enable Sticky Mode?
-
-Reboot to Dynamic System, and:
-- use this command on adb: `adb shell gsi_tool enable`
-- or from local adb shell:  `gsi_tool enable`
-- or from local rooted shell (eg. Termux on rooted GSI):  `su -c 'gsi_tool enable'`
-
-When sticky mode is enabled, device will always boot into dynamic system, instead of device's original system image.
-
-To disable, use the same command, instead of `enable` , use `disable`
 
 ## Other
 

@@ -23,6 +23,8 @@ import vegabobo.dsusideloader.ui.screen.home.InstallationCardState
 fun NotInstallingCardContent(
     textFieldInteraction: MutableInteractionSource,
     uiState: InstallationCardState,
+    showFolderOption: Boolean = false,
+    onClickSelectFolder: () -> Unit = {},
     onClickClear: () -> Unit,
     onClickInstall: () -> Unit,
 ) {
@@ -47,6 +49,13 @@ fun NotInstallingCardContent(
             )
         }
         Spacer(modifier = Modifier.weight(1F))
+        if (showFolderOption && !uiState.isInstallable) {
+            SecondaryButton(
+                text = stringResource(R.string.select_folder),
+                onClick = onClickSelectFolder,
+            )
+            Spacer(modifier = Modifier.padding(end = 6.dp))
+        }
         if (uiState.isInstallable) {
             SecondaryButton(
                 text = stringResource(R.string.clear),

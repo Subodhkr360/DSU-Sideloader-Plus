@@ -37,6 +37,7 @@ enum class InstallationStep {
     ERROR_EXTENTS,
     ERROR_SELINUX,
     ERROR_SELINUX_ROOTLESS,
+    ERROR_UNSAFE_USERDATA,
 
     // Once installation is finished
     INSTALL_SUCCESS,
