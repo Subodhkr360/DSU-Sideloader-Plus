@@ -66,7 +66,11 @@ data class DsuInspectionResult(
         if (!hasUserdataImageFile) {
             reasons.add("userdata_gsi.img.* is missing or empty in /data/gsi/dsu/$activeSlot/")
         }
-        if (installStatus.isNotEmpty() && installStatus != "0" && installStatus != "ok") {
+        if (installStatus.isNotEmpty() &&
+            installStatus != "0" &&
+            installStatus != "ok" &&
+            (isEnabled || installStatus != "disabled")
+        ) {
             reasons.add("install_status=$installStatus")
         }
         return reasons.joinToString("; ")
@@ -154,8 +158,13 @@ object DsuSafetyHelper {
                 line.startsWith("DATADEV=") -> dataDev = line.removePrefix("DATADEV=").trim()
                 line.startsWith("HOST_VISIBLE=") -> hostVisible = line.removePrefix("HOST_VISIBLE=") == "1"
                 line.startsWith("LP=") -> {
-                    val name = line.removePrefix("LP=").trim()
-                    if (name.isNotEmpty()) lpNames.add(name)
+                    line.removePrefix("LP=")
+                        .split(',', ' ', '\t')
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .forEach { token ->
+                            if (!lpNames.contains(token)) lpNames.add(token)
+                        }
                 }
                 line.startsWith("FILE=") -> {
                     val payload = line.removePrefix("FILE=")

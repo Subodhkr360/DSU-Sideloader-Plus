@@ -472,15 +472,14 @@ class PrivilegedService : IPrivilegedService.Stub() {
     private fun ensureLpNameIfPresent(partGsi: String) {
         val lpNamesFile = File("/metadata/gsi/dsu/lp_names")
         if (!lpNamesFile.exists() || !lpNamesFile.isFile) return
-        val existing = lpNamesFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        val raw = lpNamesFile.readText()
+        val existing = raw.split(',', '\n', '\r', ' ', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
         if (!existing.contains(partGsi)) {
-            lpNamesFile.appendText(
-                if (lpNamesFile.readText().let { it.isEmpty() || it.endsWith("\n") }) {
-                    "$partGsi\n"
-                } else {
-                    "\n$partGsi\n"
-                },
-            )
+            existing.add(partGsi)
+            lpNamesFile.writeText(existing.joinToString(","))
         }
     }
 
